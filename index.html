@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Eye Tracking Toy</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    // Scene setup
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({antialias: true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Add a torus
+    const geometry = new THREE.TorusGeometry(0.5, 0.2, 16, 100);
+    const material = new THREE.MeshNormalMaterial();
+    const torus = new THREE.Mesh(geometry, material);
+    scene.add(torus);
+
+    // Animation variables
+    let t = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Update torus position (flying in 3D space)
+      t += 0.02;
+      torus.position.x = Math.sin(t) * 2;
+      torus.position.y = Math.sin(t * 1.5) * 1.5;
+      torus.position.z = Math.cos(t * 0.7) * 1;
+
+      // Optional: rotate torus for fun
+      torus.rotation.x += 0.01;
+      torus.rotation.y += 0.02;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
