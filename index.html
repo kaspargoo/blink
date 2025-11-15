@@ -29,17 +29,40 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
-    camera.position.z = 10;
+    
+    // Use orthographic camera to eliminate perspective distortion
+    const aspect = window.innerWidth / window.innerHeight;
+    const frustumSize = 8;
+    const camera = new THREE.OrthographicCamera(
+      frustumSize * aspect / -2,
+      frustumSize * aspect / 2,
+      frustumSize / 2,
+      frustumSize / -2,
+      0.1,
+      1000
+    );
+    camera.position.z = 5;
 
     const renderer = new THREE.WebGLRenderer({antialias: true});
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
     document.body.appendChild(renderer.domElement);
+
+    // Add lighting for better visibility
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    directionalLight.position.set(5, 5, 5);
+    scene.add(directionalLight);
 
     const geometry = new THREE.TorusGeometry(0.5, 0.2, 16, 100);
     const material = new THREE.MeshNormalMaterial();
     const torus = new THREE.Mesh(geometry, material);
     scene.add(torus);
+
+    const SPEED = 0.01;
+    const RANDOM_INTERVAL = 2000;
+    const RANDOM_SMOOTHNESS = 0.05;
 
     let t = 0;
     let trajectory = 'sine';
@@ -50,76 +73,90 @@
       if(trajectory==='random') pickRandomTarget();
     });
 
+    // Calculate movement bounds based on camera frustum
+    function getMovementBounds() {
+      const aspect = window.innerWidth / window.innerHeight;
+      return { 
+        w: (frustumSize * aspect) * 0.85,  // 85% to keep torus fully visible
+        h: frustumSize * 0.85 
+      };
+    }
+
     // For random trajectory
     let randomTarget = {x:0, y:0, z:0};
     function pickRandomTarget() {
-      const w = (window.innerWidth/100)*0.9;
-      const h = (window.innerHeight/100)*0.9;
+      const bounds = getMovementBounds();
       randomTarget = {
-        x: (Math.random()-0.5)*w,
-        y: (Math.random()-0.5)*h,
-        z: (Math.random()-0.5)*2
+        x: (Math.random()-0.5) * bounds.w,
+        y: (Math.random()-0.5) * bounds.h,
+        z: 0
       };
     }
-    setInterval(() => { if(trajectory==='random') pickRandomTarget(); }, 2000);
+    setInterval(() => { if(trajectory==='random') pickRandomTarget(); }, RANDOM_INTERVAL);
 
     function animate() {
       requestAnimationFrame(animate);
-      t += 0.02;
+      t += SPEED;
 
-      const w = (window.innerWidth/100)*0.9; // horizontal limit
-      const h = (window.innerHeight/100)*0.9; // vertical limit
+      const bounds = getMovementBounds();
 
       switch(trajectory){
         case 'sine':
-          torus.position.x = Math.sin(t) * (w/2);
-          torus.position.y = Math.sin(t*1.5) * (h/2);
+          torus.position.x = Math.sin(t) * (bounds.w/2);
+          torus.position.y = Math.sin(t*1.5) * (bounds.h/2);
           torus.position.z = 0;
           break;
         case 'circle':
-          torus.position.x = Math.cos(t) * (w/2);
-          torus.position.y = Math.sin(t) * (h/2);
+          torus.position.x = Math.cos(t) * (bounds.w/2);
+          torus.position.y = Math.sin(t) * (bounds.h/2);
           torus.position.z = 0;
           break;
         case 'figure8':
-          torus.position.x = Math.sin(t) * (w/2);
-          torus.position.y = Math.sin(t*2) * (h/3);
+          torus.position.x = Math.sin(t) * (bounds.w/2);
+          torus.position.y = Math.sin(t*2) * (bounds.h/3);
           torus.position.z = 0;
           break;
         case 'random':
-          torus.position.x += (randomTarget.x - torus.position.x)*0.05;
-          torus.position.y += (randomTarget.y - torus.position.y)*0.05;
-          torus.position.z += (randomTarget.z - torus.position.z)*0.05;
+          torus.position.x += (randomTarget.x - torus.position.x) * RANDOM_SMOOTHNESS;
+          torus.position.y += (randomTarget.y - torus.position.y) * RANDOM_SMOOTHNESS;
+          torus.position.z += (randomTarget.z - torus.position.z) * RANDOM_SMOOTHNESS;
           break;
         case 'horizontal':
-          torus.position.x = Math.sin(t) * (w/2);
+          torus.position.x = Math.sin(t) * (bounds.w/2);
           torus.position.y = 0;
           torus.position.z = 0;
           break;
         case 'vertical':
           torus.position.x = 0;
-          torus.position.y = Math.sin(t) * (h/2);
+          torus.position.y = Math.sin(t) * (bounds.h/2);
           torus.position.z = 0;
           break;
         case 'diagonal':
-          torus.position.x = Math.sin(t) * (w/2);
-          torus.position.y = Math.sin(t) * (h/2);
+          torus.position.x = Math.sin(t) * (bounds.w/2);
+          torus.position.y = Math.sin(t) * (bounds.h/2);
           torus.position.z = 0;
           break;
         case 'rectangle':
-          const phase = (t % (Math.PI*4));
-          if(phase < Math.PI){
-            torus.position.x = -w/2 + (phase/Math.PI)*w;
-            torus.position.y = h/2;
-          } else if(phase < 2*Math.PI){
-            torus.position.x = w/2;
-            torus.position.y = h/2 - ((phase-Math.PI)/Math.PI)*h;
-          } else if(phase < 3*Math.PI){
-            torus.position.x = w/2 - ((phase-2*Math.PI)/Math.PI)*w;
-            torus.position.y = -h/2;
-          } else {
-            torus.position.x = -w/2;
-            torus.position.y = -h/2 + ((phase-3*Math.PI)/Math.PI)*h;
+          // Normalize to 0-1 range for each side
+          const cycle = t % (Math.PI * 2);
+          const progress = cycle / (Math.PI * 2);
+          
+          if(progress < 0.25) { // Top edge, left to right
+            const p = progress / 0.25;
+            torus.position.x = -bounds.w/2 + p * bounds.w;
+            torus.position.y = bounds.h/2;
+          } else if(progress < 0.5) { // Right edge, top to bottom
+            const p = (progress - 0.25) / 0.25;
+            torus.position.x = bounds.w/2;
+            torus.position.y = bounds.h/2 - p * bounds.h;
+          } else if(progress < 0.75) { // Bottom edge, right to left
+            const p = (progress - 0.5) / 0.25;
+            torus.position.x = bounds.w/2 - p * bounds.w;
+            torus.position.y = -bounds.h/2;
+          } else { // Left edge, bottom to top
+            const p = (progress - 0.75) / 0.25;
+            torus.position.x = -bounds.w/2;
+            torus.position.y = -bounds.h/2 + p * bounds.h;
           }
           torus.position.z = 0;
           break;
@@ -134,9 +171,14 @@
     animate();
 
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.left = frustumSize * aspect / -2;
+      camera.right = frustumSize * aspect / 2;
+      camera.top = frustumSize / 2;
+      camera.bottom = frustumSize / -2;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
     });
   </script>
 </body>
