@@ -4,14 +4,26 @@
   <meta charset="UTF-8">
   <title>Eye Tracking Toy</title>
   <style>
-    body { margin: 0; overflow: hidden; }
-    canvas { display: block; }
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    #controls {
+      position: absolute; top: 10px; left: 10px; z-index: 10;
+      background: rgba(255,255,255,0.8); padding: 8px; border-radius: 5px;
+    }
   </style>
 </head>
 <body>
+  <div id="controls">
+    Trajectory: 
+    <select id="trajectorySelect">
+      <option value="sine">Sine Wave</option>
+      <option value="circle">Circle</option>
+      <option value="random">Random</option>
+      <option value="figure8">Figure Eight</option>
+    </select>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
-    // Scene setup
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
     camera.position.z = 5;
@@ -20,25 +32,62 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     document.body.appendChild(renderer.domElement);
 
-    // Add a torus
     const geometry = new THREE.TorusGeometry(0.5, 0.2, 16, 100);
     const material = new THREE.MeshNormalMaterial();
     const torus = new THREE.Mesh(geometry, material);
     scene.add(torus);
 
-    // Animation variables
     let t = 0;
+    let trajectory = 'sine';
+
+    const trajectorySelect = document.getElementById('trajectorySelect');
+    trajectorySelect.addEventListener('change', (e) => {
+      trajectory = e.target.value;
+      if (trajectory === 'random') {
+        randomTarget = {x: 0, y: 0, z: 0};
+      }
+    });
+
+    // For random trajectory
+    let randomTarget = {x: 0, y: 0, z: 0};
+    function pickRandomTarget() {
+      randomTarget = {
+        x: (Math.random() - 0.5) * 4,
+        y: (Math.random() - 0.5) * 3,
+        z: (Math.random() - 0.5) * 2
+      };
+    }
+    setInterval(() => { if(trajectory==='random') pickRandomTarget(); }, 2000);
 
     function animate() {
       requestAnimationFrame(animate);
-
-      // Update torus position (flying in 3D space)
       t += 0.02;
-      torus.position.x = Math.sin(t) * 2;
-      torus.position.y = Math.sin(t * 1.5) * 1.5;
-      torus.position.z = Math.cos(t * 0.7) * 1;
 
-      // Optional: rotate torus for fun
+      // Trajectory logic
+      switch(trajectory){
+        case 'sine':
+          torus.position.x = Math.sin(t) * 2;
+          torus.position.y = Math.sin(t * 1.5) * 1.5;
+          torus.position.z = Math.cos(t * 0.7) * 1;
+          break;
+        case 'circle':
+          torus.position.x = Math.cos(t) * 2;
+          torus.position.y = Math.sin(t) * 2;
+          torus.position.z = Math.sin(t*0.5);
+          break;
+        case 'figure8':
+          torus.position.x = Math.sin(t) * 2;
+          torus.position.y = Math.sin(t*2) * 1;
+          torus.position.z = Math.cos(t) * 1;
+          break;
+        case 'random':
+          // Smooth movement toward random target
+          torus.position.x += (randomTarget.x - torus.position.x) * 0.05;
+          torus.position.y += (randomTarget.y - torus.position.y) * 0.05;
+          torus.position.z += (randomTarget.z - torus.position.z) * 0.05;
+          break;
+      }
+
       torus.rotation.x += 0.01;
       torus.rotation.y += 0.02;
 
@@ -47,7 +96,6 @@
 
     animate();
 
-    // Handle window resize
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
