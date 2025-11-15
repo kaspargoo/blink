@@ -2,28 +2,59 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Eye Tracking Toy</title>
+  <title>Eye Glide</title>
   <style>
     body { margin: 0; overflow: hidden; font-family: sans-serif; }
     #controls {
       position: absolute; top: 10px; left: 10px; z-index: 10;
-      background: rgba(255,255,255,0.8); padding: 8px; border-radius: 5px;
+      background: rgba(255,255,255,0.9); padding: 12px; border-radius: 8px;
+      display: flex; flex-direction: column; gap: 10px;
+      min-width: 200px;
+    }
+    .control-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .control-row label {
+      flex: 1; font-size: 14px;
+    }
+    .control-row select, .control-row input[type="range"] {
+      flex: 1;
+    }
+    .control-row .speed-value {
+      min-width: 30px; text-align: right; font-size: 12px;
     }
   </style>
 </head>
 <body>
   <div id="controls">
-    Trajectory: 
-    <select id="trajectorySelect">
-      <option value="sine">Sine Wave</option>
-      <option value="circle">Circle</option>
-      <option value="figure8">Figure Eight</option>
-      <option value="random">Random</option>
-      <option value="horizontal">Horizontal</option>
-      <option value="vertical">Vertical</option>
-      <option value="diagonal">Diagonal</option>
-      <option value="rectangle">Rectangle</option>
-    </select>
+    <div class="control-row">
+      <label>Theme:</label>
+      <select id="themeSelect">
+        <option value="default">Classic</option>
+        <option value="ocean">Ocean</option>
+        <option value="sunset">Sunset</option>
+        <option value="forest">Forest</option>
+        <option value="space">Space</option>
+      </select>
+    </div>
+    <div class="control-row">
+      <label>Trajectory:</label>
+      <select id="trajectorySelect">
+        <option value="sine">Sine Wave</option>
+        <option value="circle">Circle</option>
+        <option value="figure8">Figure Eight</option>
+        <option value="random">Random</option>
+        <option value="horizontal">Horizontal</option>
+        <option value="vertical">Vertical</option>
+        <option value="diagonal">Diagonal</option>
+        <option value="rectangle">Rectangle</option>
+      </select>
+    </div>
+    <div class="control-row">
+      <label>Speed:</label>
+      <input type="range" id="speedSlider" min="1" max="50" value="10" step="1">
+      <span class="speed-value" id="speedValue">1.0x</span>
+    </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -60,7 +91,7 @@
     const torus = new THREE.Mesh(geometry, material);
     scene.add(torus);
 
-    const SPEED = 0.01;
+    let speed = 0.01;
     const RANDOM_INTERVAL = 2000;
     const RANDOM_SMOOTHNESS = 0.05;
 
@@ -72,6 +103,31 @@
       t = 0;
       if(trajectory==='random') pickRandomTarget();
     });
+
+    // Speed control
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValue = document.getElementById('speedValue');
+    speedSlider.addEventListener('input', (e) => {
+      const multiplier = e.target.value / 10;
+      speed = 0.01 * multiplier;
+      speedValue.textContent = multiplier.toFixed(1) + 'x';
+    });
+
+    // Theme control
+    const themes = {
+      default: { background: '#000000' },
+      ocean: { background: '#0a1929' },
+      sunset: { background: '#1a0f1a' },
+      forest: { background: '#0d1f1a' },
+      space: { background: '#0b0e1f' }
+    };
+
+    const themeSelect = document.getElementById('themeSelect');
+    themeSelect.addEventListener('change', (e) => {
+      const theme = themes[e.target.value];
+      scene.background = new THREE.Color(theme.background);
+    });
+    scene.background = new THREE.Color(0x000000);
 
     // Calculate movement bounds based on camera frustum
     function getMovementBounds() {
@@ -96,7 +152,7 @@
 
     function animate() {
       requestAnimationFrame(animate);
-      t += SPEED;
+      t += speed;
 
       const bounds = getMovementBounds();
 
