@@ -7,9 +7,27 @@
     body { margin: 0; overflow: hidden; font-family: sans-serif; }
     #controls {
       position: absolute; top: 10px; left: 10px; z-index: 10;
-      background: rgba(255,255,255,0.9); padding: 12px; border-radius: 8px;
-      display: flex; flex-direction: column; gap: 10px;
+      background: rgba(255,255,255,0.9); border-radius: 8px;
       min-width: 200px;
+      transition: all 0.3s ease;
+    }
+    #controls.collapsed {
+      min-width: auto;
+    }
+    #toggleButton {
+      width: 100%; padding: 8px 12px; background: none; border: none;
+      cursor: pointer; font-size: 14px; font-weight: bold;
+      text-align: left; display: flex; justify-content: space-between; align-items: center;
+    }
+    #toggleButton:hover {
+      background: rgba(0,0,0,0.05);
+    }
+    #controlsContent {
+      padding: 0 12px 12px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #controls.collapsed #controlsContent {
+      display: none;
     }
     .control-row {
       display: flex; align-items: center; gap: 8px;
@@ -27,33 +45,37 @@
 </head>
 <body>
   <div id="controls">
-    <div class="control-row">
-      <label>Theme:</label>
-      <select id="themeSelect">
-        <option value="default">Classic</option>
-        <option value="ocean">Ocean</option>
-        <option value="sunset">Sunset</option>
-        <option value="forest">Forest</option>
-        <option value="space">Space</option>
-      </select>
-    </div>
-    <div class="control-row">
-      <label>Trajectory:</label>
-      <select id="trajectorySelect">
-        <option value="sine">Sine Wave</option>
-        <option value="circle">Circle</option>
-        <option value="figure8">Figure Eight</option>
-        <option value="random">Random</option>
-        <option value="horizontal">Horizontal</option>
-        <option value="vertical">Vertical</option>
-        <option value="diagonal">Diagonal</option>
-        <option value="rectangle">Rectangle</option>
-      </select>
-    </div>
-    <div class="control-row">
-      <label>Speed:</label>
-      <input type="range" id="speedSlider" min="1" max="50" value="10" step="1">
-      <span class="speed-value" id="speedValue">1.0x</span>
+    <button id="toggleButton">
+      <span>Settings</span>
+      <span id="toggleIcon">▼</span>
+    </button>
+    <div id="controlsContent">
+      <div class="control-row">
+        <label>Trajectory:</label>
+        <select id="trajectorySelect">
+          <option value="circle">Circle</option>
+          <option value="eight">Eight</option>
+          <option value="horizontal">Horizontal</option>
+          <option value="vertical">Vertical</option>
+          <option value="diagonal">Diagonal</option>
+          <option value="rectangle">Rectangle</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label>Theme:</label>
+        <select id="themeSelect">
+          <option value="default">Classic</option>
+          <option value="ocean">Ocean</option>
+          <option value="sunset">Sunset</option>
+          <option value="forest">Forest</option>
+          <option value="space">Space</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label>Speed:</label>
+        <input type="range" id="speedSlider" min="1" max="50" value="15" step="1">
+        <span class="speed-value" id="speedValue">1.5x</span>
+      </div>
     </div>
   </div>
 
@@ -87,21 +109,30 @@
     scene.add(directionalLight);
 
     const geometry = new THREE.TorusGeometry(0.5, 0.2, 16, 100);
-    const material = new THREE.MeshNormalMaterial();
+    let material = new THREE.MeshNormalMaterial();
     const torus = new THREE.Mesh(geometry, material);
     scene.add(torus);
 
-    let speed = 0.01;
+    let speed = 0.015;
     const RANDOM_INTERVAL = 2000;
     const RANDOM_SMOOTHNESS = 0.05;
 
     let t = 0;
-    let trajectory = 'sine';
+    let trajectory = 'eight';
     const trajectorySelect = document.getElementById('trajectorySelect');
     trajectorySelect.addEventListener('change', (e) => {
       trajectory = e.target.value;
       t = 0;
       if(trajectory==='random') pickRandomTarget();
+    });
+
+    // Toggle button
+    const toggleButton = document.getElementById('toggleButton');
+    const toggleIcon = document.getElementById('toggleIcon');
+    const controlsPanel = document.getElementById('controls');
+    toggleButton.addEventListener('click', () => {
+      controlsPanel.classList.toggle('collapsed');
+      toggleIcon.textContent = controlsPanel.classList.contains('collapsed') ? '▶' : '▼';
     });
 
     // Speed control
@@ -113,19 +144,56 @@
       speedValue.textContent = multiplier.toFixed(1) + 'x';
     });
 
-    // Theme control
+    // Theme control with different materials
     const themes = {
-      default: { background: '#000000' },
-      ocean: { background: '#0a1929' },
-      sunset: { background: '#1a0f1a' },
-      forest: { background: '#0d1f1a' },
-      space: { background: '#0b0e1f' }
+      default: { 
+        background: '#000000',
+        material: () => new THREE.MeshNormalMaterial()
+      },
+      ocean: { 
+        background: '#0a1929',
+        material: () => new THREE.MeshPhongMaterial({ 
+          color: 0x4ecdc4, 
+          emissive: 0x2a7c74,
+          shininess: 100,
+          specular: 0x88fff8
+        })
+      },
+      sunset: { 
+        background: '#1a0f1a',
+        material: () => new THREE.MeshPhongMaterial({ 
+          color: 0xffa94d, 
+          emissive: 0xff6b35,
+          shininess: 80,
+          specular: 0xffdd88
+        })
+      },
+      forest: { 
+        background: '#0d1f1a',
+        material: () => new THREE.MeshPhongMaterial({ 
+          color: 0x95e1d3, 
+          emissive: 0x3da68a,
+          shininess: 90,
+          specular: 0xccfff0
+        })
+      },
+      space: { 
+        background: '#0b0e1f',
+        material: () => new THREE.MeshPhongMaterial({ 
+          color: 0xc7ceea, 
+          emissive: 0x7b83eb,
+          shininess: 120,
+          specular: 0xeef0ff
+        })
+      }
     };
 
     const themeSelect = document.getElementById('themeSelect');
     themeSelect.addEventListener('change', (e) => {
       const theme = themes[e.target.value];
       scene.background = new THREE.Color(theme.background);
+      torus.material.dispose();
+      torus.material = theme.material();
     });
     scene.background = new THREE.Color(0x000000);
 
@@ -157,25 +225,15 @@
       const bounds = getMovementBounds();
 
       switch(trajectory){
-        case 'sine':
-          torus.position.x = Math.sin(t) * (bounds.w/2);
-          torus.position.y = Math.sin(t*1.5) * (bounds.h/2);
-          torus.position.z = 0;
-          break;
         case 'circle':
           torus.position.x = Math.cos(t) * (bounds.w/2);
           torus.position.y = Math.sin(t) * (bounds.h/2);
           torus.position.z = 0;
           break;
-        case 'figure8':
+        case 'eight':
           torus.position.x = Math.sin(t) * (bounds.w/2);
           torus.position.y = Math.sin(t*2) * (bounds.h/3);
           torus.position.z = 0;
-          break;
-        case 'random':
-          torus.position.x += (randomTarget.x - torus.position.x) * RANDOM_SMOOTHNESS;
-          torus.position.y += (randomTarget.y - torus.position.y) * RANDOM_SMOOTHNESS;
-          torus.position.z += (randomTarget.z - torus.position.z) * RANDOM_SMOOTHNESS;
           break;
         case 'horizontal':
           torus.position.x = Math.sin(t) * (bounds.w/2);
