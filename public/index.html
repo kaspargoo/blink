@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blink</title>
+  <meta name="description" content="Blink: short, gentle eye breaks for screen workers. Follow a moving target to rest your eyes.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁</text></svg>">
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; background: #000; }
+    #controls {
+      position: absolute; top: 10px; left: 10px; z-index: 10;
+      background: rgba(255,255,255,0.9); border-radius: 8px;
+      min-width: 200px;
+      transition: all 0.3s ease;
+    }
+    #controls.collapsed {
+      min-width: auto;
+    }
+    #toggleButton {
+      width: 100%; padding: 8px 12px; background: none; border: none;
+      cursor: pointer; font-size: 14px; font-weight: bold;
+      text-align: left; display: flex; justify-content: space-between; align-items: center;
+    }
+    #toggleButton:hover {
+      background: rgba(0,0,0,0.05);
+    }
+    #controlsContent {
+      padding: 0 12px 12px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #controls.collapsed #controlsContent {
+      display: none;
+    }
+    .control-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .control-row label {
+      flex: 1; font-size: 14px;
+    }
+    .control-row select, .control-row input[type="range"] {
+      flex: 1;
+    }
+    .control-row .speed-value {
+      min-width: 30px; text-align: right; font-size: 12px;
+    }
+    .hint {
+      font-size: 11px; color: #555; line-height: 1.4;
+    }
+    #pausedOverlay {
+      position: absolute; inset: 0; display: none;
+      align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.8); font-size: 18px; pointer-events: none;
+    }
+    #pausedOverlay.visible { display: flex; }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <button id="toggleButton" aria-expanded="true" aria-controls="controlsContent">
+      <span>Settings</span>
+      <span id="toggleIcon">▼</span>
+    </button>
+    <div id="controlsContent">
+      <div class="control-row">
+        <label for="trajectorySelect">Trajectory:</label>
+        <select id="trajectorySelect">
+          <option value="circle">Circle</option>
+          <option value="eight">Eight</option>
+          <option value="horizontal">Horizontal</option>
+          <option value="vertical">Vertical</option>
+          <option value="diagonal">Diagonal</option>
+          <option value="rectangle">Rectangle</option>
+          <option value="random">Random</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label for="themeSelect">Theme:</label>
+        <select id="themeSelect">
+          <option value="default">Classic</option>
+          <option value="ocean">Ocean</option>
+          <option value="sunset">Sunset</option>
+          <option value="forest">Forest</option>
+          <option value="space">Space</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label for="speedSlider">Speed:</label>
+        <input type="range" id="speedSlider" min="1" max="50" value="15" step="1">
+        <span class="speed-value" id="speedValue">1.5x</span>
+      </div>
+      <div class="hint">Space or tap: pause · F: fullscreen · H: hide panel</div>
+    </div>
+  </div>
+  <div id="pausedOverlay">Paused. Press Space or tap to continue.</div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    // ---------- Settings (persisted per browser) ----------
+    const STORAGE_KEY = 'blink.settings';
+    const defaults = { trajectory: 'eight', theme: 'default', speed: 15, collapsed: false };
+    function loadSettings() {
+      try {
+        return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+      } catch {
+        return { ...defaults };
+      }
+    }
+    function saveSettings() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* storage unavailable */ }
+    }
+    const settings = loadSettings();
+
+    // ---------- Scene ----------
+    const scene = new THREE.Scene();
+
+    // Orthographic camera: no perspective distortion while the object moves
+    const frustumSize = 8;
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    document.body.appendChild(renderer.domElement);
+
+    function resize() {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.left = frustumSize * aspect / -2;
+      camera.right = frustumSize * aspect / 2;
+      camera.top = frustumSize / 2;
+      camera.bottom = frustumSize / -2;
+      camera.updateProjectionMatrix();
+      // Cap the pixel ratio: 4K screens gain nothing visible beyond 2x
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Lights are used by the Phong themes (Classic uses MeshNormalMaterial, which ignores them)
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    directionalLight.position.set(5, 5, 5);
+    scene.add(directionalLight);
+
+    const torus = new THREE.Mesh(
+      new THREE.TorusGeometry(0.5, 0.2, 16, 100),
+      new THREE.MeshNormalMaterial()
+    );
+    scene.add(torus);
+
+    // ---------- Themes ----------
+    const themes = {
+      default: { background: '#000000', material: () => new THREE.MeshNormalMaterial() },
+      ocean:   { background: '#0a1929', material: () => new THREE.MeshPhongMaterial({ color: 0x4ecdc4, emissive: 0x2a7c74, shininess: 100, specular: 0x88fff8 }) },
+      sunset:  { background: '#1a0f1a', material: () => new THREE.MeshPhongMaterial({ color: 0xffa94d, emissive: 0xff6b35, shininess: 80,  specular: 0xffdd88 }) },
+      forest:  { background: '#0d1f1a', material: () => new THREE.MeshPhongMaterial({ color: 0x95e1d3, emissive: 0x3da68a, shininess: 90,  specular: 0xccfff0 }) },
+      space:   { background: '#0b0e1f', material: () => new THREE.MeshPhongMaterial({ color: 0xc7ceea, emissive: 0x7b83eb, shininess: 120, specular: 0xeef0ff }) },
+    };
+    function applyTheme(name) {
+      const theme = themes[name] || themes.default;
+      scene.background = new THREE.Color(theme.background);
+      torus.material.dispose();
+      torus.material = theme.material();
+    }
+
+    // ---------- Motion ----------
+    // Phase advances in radians per second, so speed is the same on 60 Hz and 144 Hz screens.
+    const BASE_RATE = 0.6;          // rad/s at 1.0x (matches the old 0.01 rad/frame at 60 fps)
+    const RANDOM_INTERVAL = 2;      // seconds between new random targets
+    const RANDOM_RESPONSIVENESS = 3; // higher = reaches the random target faster
+
+    let phase = 0;
+    let rate = BASE_RATE * settings.speed / 10;
+    let paused = false;
+    let randomTarget = { x: 0, y: 0 };
+    let randomTimer = 0;
+
+    function getMovementBounds() {
+      const aspect = window.innerWidth / window.innerHeight;
+      // 85% of the view keeps the torus fully visible
+      return { w: frustumSize * aspect * 0.85, h: frustumSize * 0.85 };
+    }
+
+    function pickRandomTarget() {
+      const b = getMovementBounds();
+      randomTarget = { x: (Math.random() - 0.5) * b.w, y: (Math.random() - 0.5) * b.h };
+    }
+
+    // Moves along the rectangle at a constant speed: time on each edge is proportional to its length
+    function rectanglePoint(progress, w, h) {
+      let d = progress * 2 * (w + h);
+      if (d < w) return { x: -w / 2 + d, y: h / 2 };
+      d -= w;
+      if (d < h) return { x: w / 2, y: h / 2 - d };
+      d -= h;
+      if (d < w) return { x: w / 2 - d, y: -h / 2 };
+      d -= w;
+      return { x: -w / 2, y: -h / 2 + d };
+    }
+
+    function updatePosition(dt) {
+      const b = getMovementBounds();
+      const p = torus.position;
+      switch (settings.trajectory) {
+        case 'circle':     p.set(Math.cos(phase) * b.w / 2, Math.sin(phase) * b.h / 2, 0); break;
+        case 'eight':      p.set(Math.sin(phase) * b.w / 2, Math.sin(phase * 2) * b.h / 3, 0); break;
+        case 'horizontal': p.set(Math.sin(phase) * b.w / 2, 0, 0); break;
+        case 'vertical':   p.set(0, Math.sin(phase) * b.h / 2, 0); break;
+        case 'diagonal':   p.set(Math.sin(phase) * b.w / 2, Math.sin(phase) * b.h / 2, 0); break;
+        case 'rectangle': {
+          const progress = (phase / (Math.PI * 2)) % 1;
+          const { x, y } = rectanglePoint(progress, b.w, b.h);
+          p.set(x, y, 0);
+          break;
+        }
+        case 'random': {
+          randomTimer += dt * rate / BASE_RATE;
+          if (randomTimer >= RANDOM_INTERVAL) { randomTimer = 0; pickRandomTarget(); }
+          // Frame-rate independent easing toward the target
+          const k = 1 - Math.exp(-RANDOM_RESPONSIVENESS * dt * rate / BASE_RATE);
+          p.x += (randomTarget.x - p.x) * k;
+          p.y += (randomTarget.y - p.y) * k;
+          p.z = 0;
+          break;
+        }
+      }
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      // Clamp dt so returning to a background tab does not make the object jump
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (!paused) {
+        phase += rate * dt;
+        updatePosition(dt);
+        torus.rotation.x += 0.6 * dt;
+        torus.rotation.y += 1.2 * dt;
+      }
+      renderer.render(scene, camera);
+    }
+
+    // ---------- UI ----------
+    const trajectorySelect = document.getElementById('trajectorySelect');
+    const themeSelect = document.getElementById('themeSelect');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValue = document.getElementById('speedValue');
+    const toggleButton = document.getElementById('toggleButton');
+    const toggleIcon = document.getElementById('toggleIcon');
+    const controlsPanel = document.getElementById('controls');
+    const pausedOverlay = document.getElementById('pausedOverlay');
+
+    function setCollapsed(collapsed) {
+      settings.collapsed = collapsed;
+      controlsPanel.classList.toggle('collapsed', collapsed);
+      toggleIcon.textContent = collapsed ? '▶' : '▼';
+      toggleButton.setAttribute('aria-expanded', String(!collapsed));
+    }
+
+    function setSpeed(value) {
+      settings.speed = Number(value);
+      const multiplier = settings.speed / 10;
+      rate = BASE_RATE * multiplier;
+      speedValue.textContent = multiplier.toFixed(1) + 'x';
+    }
+
+    function setPaused(value) {
+      paused = value;
+      pausedOverlay.classList.toggle('visible', paused);
+    }
+
+    // Initialise the controls from saved settings, so the UI always matches what is shown
+    if (!themes[settings.theme]) settings.theme = defaults.theme;
+    if (![...trajectorySelect.options].some(o => o.value === settings.trajectory)) settings.trajectory = defaults.trajectory;
+    trajectorySelect.value = settings.trajectory;
+    themeSelect.value = settings.theme;
+    speedSlider.value = settings.speed;
+    setSpeed(settings.speed);
+    applyTheme(settings.theme);
+    setCollapsed(settings.collapsed);
+    if (settings.trajectory === 'random') pickRandomTarget();
+
+    trajectorySelect.addEventListener('change', (e) => {
+      settings.trajectory = e.target.value;
+      phase = 0;
+      randomTimer = 0;
+      if (settings.trajectory === 'random') pickRandomTarget();
+      saveSettings();
+    });
+    themeSelect.addEventListener('change', (e) => {
+      settings.theme = e.target.value;
+      applyTheme(settings.theme);
+      saveSettings();
+    });
+    speedSlider.addEventListener('input', (e) => { setSpeed(e.target.value); saveSettings(); });
+    toggleButton.addEventListener('click', () => { setCollapsed(!settings.collapsed); saveSettings(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.matches('select, input, button')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPaused(!paused);
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.();
+      } else if (e.key === 'h' || e.key === 'H') {
+        setCollapsed(!settings.collapsed);
+        saveSettings();
+      }
+    });
+
+    // Tap or click the scene to pause (touch devices have no Space key)
+    renderer.domElement.addEventListener('click', () => setPaused(!paused));
+
+    // Respect the OS "reduce motion" setting: start paused, the user opts in with Space
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
