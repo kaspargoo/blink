@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blink</title>
   <meta name="description" content="Blink: short, gentle eye breaks for screen workers. Follow a moving target, blink along, rest your eyes and get reminded to look away.">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0d141b">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="modulepreload" href="js/main.js">
   <link rel="stylesheet" href="css/style.css">
@@ -22,8 +22,7 @@
       <section id="modeControls"></section>
       <section id="breakControls"></section>
       <section id="soundControls"></section>
-      <div class="hint">Space or tap: pause · F: fullscreen · H: hide panel · 1–4: modes</div>
-      <div class="hint">A comfort tool, not medical advice. See an optometrist for persistent eye strain.</div>
+      <div class="hint">Space or tap: pause · F: fullscreen · H: hide panel · 1–6: modes</div>
     </div>
   </div>
 
@@ -31,9 +30,12 @@
 
   <nav id="modeTabs" role="tablist" aria-label="Modes"></nav>
 
-  <div id="pausedOverlay">Paused. Press Space or tap to continue.</div>
+  <div id="pausedOverlay">Paused · Space or tap to continue</div>
+
+  <footer id="disclaimer">A comfort tool, not medical advice<span class="disclaimer-more">. See an optometrist for persistent eye strain.</span></footer>
 
   <div id="breakOverlay" role="dialog" aria-modal="true" aria-labelledby="breakTitle">
+    <div class="break-icon"></div>
     <div class="break-title" id="breakTitle"></div>
     <div class="break-body"></div>
     <div class="break-clock" aria-live="off"></div>

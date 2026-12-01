@@ -1,12 +1,13 @@
 :root {
-  --bg: #000;
+  --bg: #0d141b; /* one background for every mode and overlay */
   --text: rgba(255, 255, 255, 0.85);
   --text-dim: rgba(255, 255, 255, 0.55);
   --panel-bg: rgba(255, 255, 255, 0.92);
   --panel-text: #1b1b1b;
   --panel-dim: #555;
   --accent: #4ecdc4;
-  --chip-bg: rgba(255, 255, 255, 0.12);
+  --chip-bg: #252c33; /* solid, so tabs and chips stay readable over full-screen patterns */
+  --walk: #ffb454; /* walk breaks: warm, so they never look like a look-away break */
 }
 
 * { box-sizing: border-box; }
@@ -90,23 +91,39 @@ body {
   background: var(--chip-bg); color: var(--text); font-size: 13px; cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
-#breakChip:hover { background: rgba(255, 255, 255, 0.2); }
+#breakChip:hover { background: #313940; }
+#breakChip[data-kind="walk"] { color: var(--walk); }
 
 /* ---------- Overlays ---------- */
+/* A pill at the top, clear of the exercise text in the middle */
 #pausedOverlay {
-  position: absolute; inset: 0; z-index: 5; display: none;
-  align-items: center; justify-content: center; text-align: center; padding: 16px;
-  color: var(--text); font-size: 18px; pointer-events: none;
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 11; display: none;
+  padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  background: rgba(13, 20, 27, 0.85); border: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--text); font-size: 14px; pointer-events: none;
 }
-#pausedOverlay.visible { display: flex; }
+#pausedOverlay.visible { display: block; }
+body:has(.routine-bar:not([hidden])) #pausedOverlay { top: 60px; }
+
+body:has(.rings-canvas) #disclaimer { display: none; }
+#disclaimer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9;
+  text-align: center; font-size: 11px; line-height: 16px;
+  color: rgba(255, 255, 255, 0.3); pointer-events: none;
+}
 
 #breakOverlay {
   position: fixed; inset: 0; z-index: 20; display: none;
   flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   padding: 24px; text-align: center;
-  background: #0b1015; color: var(--text);
+  background: var(--bg); color: var(--text);
 }
 #breakOverlay.visible { display: flex; }
+.break-icon { color: var(--accent); }
+.break-icon svg { display: block; width: 120px; height: 64px; }
+#breakOverlay[data-kind="walk"] .break-icon,
+#breakOverlay[data-kind="walk"] .break-title { color: var(--walk); }
+#breakOverlay[data-kind="walk"] .break-icon svg { width: 72px; height: 72px; }
 .break-title { font-size: clamp(28px, 6vw, 48px); font-weight: 300; }
 .break-body { max-width: 34em; color: var(--text-dim); line-height: 1.5; }
 .break-cue { color: var(--text-dim); font-size: 14px; }
@@ -131,19 +148,17 @@ body {
 .mode-clock:empty { display: none; }
 
 /* ---------- Blink ---------- */
-.mode-blink-stage { background: #0d141b; }
 .eye { width: min(70vw, 420px); height: auto; }
 .eye-shape { transform-box: fill-box; transform-origin: center; }
 .eye .sclera { fill: #e9eef2; }
 .eye .iris { fill: #3f8f8a; }
-.eye .pupil { fill: #0d141b; }
+.eye .pupil { fill: var(--bg); }
 .eye .glint { fill: rgba(255, 255, 255, 0.8); }
 .eye .lid { fill: #c9a98f; }
 .eye .outline { fill: none; stroke: #c9a98f; stroke-width: 4; }
 .eye .lash { fill: none; stroke: #6b5444; stroke-width: 4; stroke-linecap: round; }
 
 /* ---------- Palming ---------- */
-.mode-palming-stage { background: #000; }
 .breath-circle {
   width: min(40vw, 220px); aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(circle, rgba(78, 205, 196, 0.25), rgba(78, 205, 196, 0.04) 70%);
@@ -151,10 +166,90 @@ body {
 }
 .mode-palming .mode-label { color: var(--text-dim); }
 
+/* ---------- Focus ---------- */
+.mode-focus {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 64px 16px 80px; text-align: center;
+}
+.mode-focus .mode-label { font-size: clamp(16px, 2.6vw, 22px); }
+.pattern-warning { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.focus-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 22px; }
+.focus-patch {
+  display: block; border-radius: 50%; cursor: pointer;
+  outline: 3px solid transparent; outline-offset: 3px; transition: outline-color 0.15s;
+}
+.focus-patch:hover { outline-color: rgba(255, 255, 255, 0.25); }
+.focus-patch.correct { outline-color: #5fd38d; }
+.focus-patch.wrong { outline-color: #e06c6c; }
+.mode-controls-inner { display: flex; flex-direction: column; gap: 10px; }
+.mode-controls-inner:empty { display: none; }
+
+/* ---------- Rounds and results (shared) ---------- */
+.session-row {
+  display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;
+  color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.session-progress { width: min(70vw, 420px); height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); }
+.session-progress div { height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width 0.3s; }
+.summary-card {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 32px 40px; border-radius: 16px; background: rgba(255, 255, 255, 0.05);
+  animation: rise 0.4s ease-out;
+}
+.summary-line { color: var(--text-dim); }
+.summary-card .primary-button { margin-top: 12px; }
+.secondary-button {
+  border: 1px solid rgba(255, 255, 255, 0.3); background: none; color: var(--text);
+  border-radius: 999px; padding: 11px 22px; cursor: pointer; font-size: 15px;
+}
+.secondary-button:hover { border-color: rgba(255, 255, 255, 0.6); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.pop { animation: pop 0.35s ease-out; }
+.shake { animation: shake 0.3s ease-in-out; }
+
+/* ---------- Find pairs ---------- */
+.mode-focus:has(.pairs-field) { justify-content: flex-start; gap: 10px; }
+.search-head { display: flex; gap: 24px; color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+.search-clock { color: var(--text); min-width: 3em; }
+.pairs-title { font-size: clamp(16px, 2.4vw, 20px) !important; }
+.pairs-field {
+  flex: 1; width: 100%; min-height: 0;
+  display: grid; justify-content: center; align-content: center;
+}
+.pairs-cell { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+.focus-patch.selected { outline-color: var(--accent); outline-width: 4px; }
+.focus-patch.vanish { animation: vanish 0.45s ease-in forwards; pointer-events: none; }
+@keyframes vanish { to { opacity: 0; transform: scale(0.6); } }
+/* Keep the board clear of the open settings panel on wide screens */
+@media (min-width: 900px) {
+  body:has(#controls:not(.collapsed)) .pairs-field { margin-left: 290px; width: calc(100% - 290px); }
+}
+
+/* ---------- Rings ---------- */
+.mode-rings { position: absolute; inset: 0; }
+.rings-canvas { position: absolute; inset: 0; display: block; }
+.rings-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  padding: 64px 16px 90px; text-align: center;
+}
+.rings-caption {
+  position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%);
+  display: flex; gap: 14px; align-items: center; white-space: nowrap;
+  padding: 8px 18px; border-radius: 999px; pointer-events: none;
+  background: rgba(13, 20, 27, 0.85); color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.rings-clock, .rings-round { color: var(--text-dim); }
+.rings-round:empty { display: none; }
+.rings-progress { position: absolute; left: 0; right: 0; bottom: 0; width: auto; border-radius: 0; }
+.mode-rings > .summary-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); animation: none; }
+
 /* ---------- Routine ---------- */
-.mode-routine-stage { background: #05080b; }
 .mode-routine, .routine-stage { position: absolute; inset: 0; }
-.routine-start { background: #05080b; z-index: 2; }
+.routine-start { background: var(--bg); z-index: 2; }
 .routine-start[hidden] { display: none; }
 .primary-button {
   border: none; border-radius: 999px; padding: 12px 32px; cursor: pointer;
@@ -182,4 +277,6 @@ body {
   #controls { top: auto; bottom: 72px; max-height: 55vh; }
   .routine-bar { top: 56px; }
   #modeTabs button { padding: 8px 10px; }
+  .disclaimer-more { display: none; }
+  .rings-caption { bottom: 120px; white-space: normal; max-width: calc(100vw - 32px); }
 }

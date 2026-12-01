@@ -3,6 +3,8 @@
 //   open  - two bright rising notes: open your eyes / look back at the screen
 //   tick  - short soft note: next phase while the eyes stay as they are
 //   done  - three rising notes: the routine is finished
+//   near / far - low / high short tick: focus on your thumb / on something far away
+//   miss  - short dull note: wrong answer in a game
 // Browsers only allow audio after a user gesture, so the context is created on the first interaction.
 
 let ctx = null;
@@ -27,6 +29,9 @@ const CUES = {
   open:  [[659.25, 0, 0.5, 0.12], [880.0, 0.16, 0.9, 0.12]],
   tick:  [[523.25, 0, 0.35, 0.07]],
   done:  [[523.25, 0, 0.5, 0.1], [659.25, 0.16, 0.5, 0.1], [783.99, 0.32, 1.0, 0.1]],
+  near:  [[392.0, 0, 0.35, 0.1]],
+  far:   [[783.99, 0, 0.35, 0.1]],
+  miss:  [[196.0, 0, 0.25, 0.08], [185.0, 0.08, 0.3, 0.06]],
 };
 
 function tone(freq, start, duration, volume) {

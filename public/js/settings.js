@@ -8,11 +8,19 @@ export const defaults = {
   glide: { trajectory: 'eight', theme: 'default', speed: 15 },
   blink: { style: 'paced', interval: 4 },
   palming: { minutes: 1, breathTicks: false },
+  rings: { pattern: 'rings', direction: 1, speed: 'medium', contrast: 'full', watchSec: 30, rounds: 3 },
+  focus: {
+    style: 'stripes',
+    warningAccepted: false,          // the pattern warning (Focus and Rings)
+    level: 0, best: 0,               // spot the stripes
+    pairsLevel: 0, pairsBest: 0,     // find pairs
+    board: 'grow',                   // find pairs board size: 'grow' with the level, or a fixed pair count
+  },
   breaks: {
-    enabled: true,
+    enabled: true,      // look-away breaks
     everyMin: 20,
     breakSec: 30,
-    longEnabled: true,
+    longEnabled: true,  // walk breaks
     longEveryMin: 60,
     longMin: 5,
     notify: false,

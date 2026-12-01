@@ -6,6 +6,8 @@ import { prefersReducedMotion, heading, checkboxRow } from './ui.js';
 // Each mode module exports mount({ stage, controls, settings, save, options, ... }) -> { setPaused, destroy }
 const MODES = {
   glide:   { name: 'Glide',   load: () => import('./modes/glide.js'),   motion: true },
+  rings:   { name: 'Rings',   load: () => import('./modes/rings.js'),   motion: true },
+  focus:   { name: 'Focus',   load: () => import('./modes/focus.js') },
   blink:   { name: 'Blink',   load: () => import('./modes/blink.js') },
   palming: { name: 'Palming', load: () => import('./modes/palming.js') },
   routine: { name: 'Routine', load: () => import('./modes/routine.js') },
@@ -34,9 +36,8 @@ const breaks = createBreaks({
     applyPause();
   },
 });
-breaks.renderControls(breakControls);
 
-// ---------- Sound ----------
+// ---------- Sound and alerts ----------
 const soundNote = document.createElement('div');
 soundNote.className = 'hint';
 function syncSoundNote() {
@@ -44,11 +45,13 @@ function syncSoundNote() {
     ? 'Click anywhere on the page once to turn sound on (browsers require it).'
     : '';
 }
-document.getElementById('soundControls').append(
-  heading('Sound'),
+const soundControls = document.getElementById('soundControls');
+soundControls.append(
+  heading('Sound and alerts'),
   checkboxRow('Sound cues', settings.sound, (v) => { settings.sound = v; save(); syncSoundNote(); }),
   soundNote,
 );
+breaks.renderControls(breakControls, soundControls);
 onAudioStateChange(syncSoundNote);
 syncSoundNote();
 
@@ -126,7 +129,7 @@ document.addEventListener('pointerdown', unlockAudio, { capture: true });
 document.addEventListener('keydown', unlockAudio, { capture: true });
 
 stage.addEventListener('click', (e) => {
-  if (e.target.closest('button, input, select, a')) return;
+  if (e.target.closest('button, input, select, a, .focus-patch, .pairs-field')) return;
   setUserPaused(!userPaused);
 });
 

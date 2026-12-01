@@ -14,11 +14,11 @@ export const TRAJECTORIES = [
 ];
 
 const THEMES = {
-  default: { label: 'Classic', background: '#000000', material: () => new THREE.MeshNormalMaterial() },
-  ocean:   { label: 'Ocean',   background: '#0a1929', material: () => new THREE.MeshPhongMaterial({ color: 0x4ecdc4, emissive: 0x2a7c74, shininess: 100, specular: 0x88fff8 }) },
-  sunset:  { label: 'Sunset',  background: '#1a0f1a', material: () => new THREE.MeshPhongMaterial({ color: 0xffa94d, emissive: 0xff6b35, shininess: 80,  specular: 0xffdd88 }) },
-  forest:  { label: 'Forest',  background: '#0d1f1a', material: () => new THREE.MeshPhongMaterial({ color: 0x95e1d3, emissive: 0x3da68a, shininess: 90,  specular: 0xccfff0 }) },
-  space:   { label: 'Space',   background: '#0b0e1f', material: () => new THREE.MeshPhongMaterial({ color: 0xc7ceea, emissive: 0x7b83eb, shininess: 120, specular: 0xeef0ff }) },
+  default: { label: 'Classic', material: () => new THREE.MeshNormalMaterial() },
+  ocean:   { label: 'Ocean', material: () => new THREE.MeshPhongMaterial({ color: 0x4ecdc4, emissive: 0x2a7c74, shininess: 100, specular: 0x88fff8 }) },
+  sunset:  { label: 'Sunset', material: () => new THREE.MeshPhongMaterial({ color: 0xffa94d, emissive: 0xff6b35, shininess: 80,  specular: 0xffdd88 }) },
+  forest:  { label: 'Forest', material: () => new THREE.MeshPhongMaterial({ color: 0x95e1d3, emissive: 0x3da68a, shininess: 90,  specular: 0xccfff0 }) },
+  space:   { label: 'Space', material: () => new THREE.MeshPhongMaterial({ color: 0xc7ceea, emissive: 0x7b83eb, shininess: 120, specular: 0xeef0ff }) },
 };
 
 // Phase advances in radians per second, so speed is the same on 60 Hz and 144 Hz screens.
@@ -37,7 +37,9 @@ export function mount({ stage, controls, settings, save, options = {} }) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
   camera.position.z = 5;
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // Transparent canvas: the page background shows through, the same in every mode
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
   stage.append(renderer.domElement);
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -64,7 +66,6 @@ export function mount({ stage, controls, settings, save, options = {} }) {
 
   function applyTheme(name) {
     const theme = THEMES[name] || THEMES.default;
-    scene.background = new THREE.Color(theme.background);
     torus.material.dispose();
     torus.material = theme.material();
   }
