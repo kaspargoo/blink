@@ -4,8 +4,10 @@ const STORAGE_KEY = 'blink.settings.v2';
 export const defaults = {
   mode: 'glide',
   panelCollapsed: null, // null = not chosen yet; decided by screen width
+  sound: true,
   glide: { trajectory: 'eight', theme: 'default', speed: 15 },
   blink: { style: 'paced', interval: 4 },
+  palming: { minutes: 1, breathTicks: false },
   breaks: {
     enabled: true,
     everyMin: 20,
@@ -13,7 +15,6 @@ export const defaults = {
     longEnabled: true,
     longEveryMin: 60,
     longMin: 5,
-    sound: true,
     notify: false,
   },
 };

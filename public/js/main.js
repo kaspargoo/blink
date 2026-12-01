@@ -1,7 +1,7 @@
 import { settings, save } from './settings.js';
 import { createBreaks } from './breaks.js';
-import { unlockAudio } from './audio.js';
-import { prefersReducedMotion } from './ui.js';
+import { unlockAudio, isAudioReady, onAudioStateChange } from './audio.js';
+import { prefersReducedMotion, heading, checkboxRow } from './ui.js';
 
 // Each mode module exports mount({ stage, controls, settings, save, options, ... }) -> { setPaused, destroy }
 const MODES = {
@@ -35,6 +35,22 @@ const breaks = createBreaks({
   },
 });
 breaks.renderControls(breakControls);
+
+// ---------- Sound ----------
+const soundNote = document.createElement('div');
+soundNote.className = 'hint';
+function syncSoundNote() {
+  soundNote.textContent = settings.sound && !isAudioReady()
+    ? 'Click anywhere on the page once to turn sound on (browsers require it).'
+    : '';
+}
+document.getElementById('soundControls').append(
+  heading('Sound'),
+  checkboxRow('Sound cues', settings.sound, (v) => { settings.sound = v; save(); syncSoundNote(); }),
+  soundNote,
+);
+onAudioStateChange(syncSoundNote);
+syncSoundNote();
 
 function applyPause() {
   current?.setPaused(userPaused || breakShowing);

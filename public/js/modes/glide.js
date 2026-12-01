@@ -28,6 +28,8 @@ const RANDOM_RESPONSIVENESS = 3;  // higher = reaches the random target faster
 const JUMP_INTERVAL = 1.5;        // seconds (at 1.0x) between jumps
 const FRUSTUM = 8;
 
+const ease = (t) => t * t * (3 - 2 * t);
+
 // options override saved settings without changing them (used by the guided routine)
 export function mount({ stage, controls, settings, save, options = {} }) {
   const cfg = { ...settings.glide, ...options };
@@ -100,14 +102,29 @@ export function mount({ stage, controls, settings, save, options = {} }) {
     return { x: -w / 2, y: -h / 2 + d };
   }
 
+  // Points on the continuous paths; null for random and jump, which move by their own rules
+  function pathPoint(trajectory, b) {
+    switch (trajectory) {
+      case 'circle':     return { x: Math.cos(phase) * b.w / 2, y: Math.sin(phase) * b.h / 2 };
+      case 'eight':      return { x: Math.sin(phase) * b.w / 2, y: Math.sin(phase * 2) * b.h / 3 };
+      case 'horizontal': return { x: Math.sin(phase) * b.w / 2, y: 0 };
+      case 'vertical':   return { x: 0, y: Math.sin(phase) * b.h / 2 };
+      case 'diagonal':   return { x: Math.sin(phase) * b.w / 2, y: Math.sin(phase) * b.h / 2 };
+      case 'rectangle':  return rectanglePoint((phase / (Math.PI * 2)) % 1, b.w, b.h);
+      default:           return null;
+    }
+  }
+
+  // When the path changes (or the mode starts), glide from where the target is onto the new path
+  // instead of jumping: blend from the old position to the moving path point over BLEND_SECONDS.
+  const BLEND_SECONDS = 1.2;
+  let blend = null; // { from: {x, y}, t }
+
   function resetMotion() {
     phase = 0;
     timer = 0;
+    blend = { from: { x: torus.position.x, y: torus.position.y }, t: 0 };
     if (cfg.trajectory === 'random') target = randomPoint();
-    if (cfg.trajectory === 'jump') {
-      const p = randomPoint();
-      torus.position.set(p.x, p.y, 0);
-    }
   }
   resetMotion();
 
@@ -116,32 +133,27 @@ export function mount({ stage, controls, settings, save, options = {} }) {
     const p = torus.position;
     const m = multiplier();
     phase += BASE_RATE * m * dt;
-    switch (cfg.trajectory) {
-      case 'circle':     p.set(Math.cos(phase) * b.w / 2, Math.sin(phase) * b.h / 2, 0); break;
-      case 'eight':      p.set(Math.sin(phase) * b.w / 2, Math.sin(phase * 2) * b.h / 3, 0); break;
-      case 'horizontal': p.set(Math.sin(phase) * b.w / 2, 0, 0); break;
-      case 'vertical':   p.set(0, Math.sin(phase) * b.h / 2, 0); break;
-      case 'diagonal':   p.set(Math.sin(phase) * b.w / 2, Math.sin(phase) * b.h / 2, 0); break;
-      case 'rectangle': {
-        const { x, y } = rectanglePoint((phase / (Math.PI * 2)) % 1, b.w, b.h);
-        p.set(x, y, 0);
-        break;
+
+    const point = pathPoint(cfg.trajectory, b);
+    if (point) {
+      if (blend && blend.t < BLEND_SECONDS) {
+        blend.t += dt;
+        const k = ease(Math.min(blend.t / BLEND_SECONDS, 1));
+        p.set(blend.from.x + (point.x - blend.from.x) * k, blend.from.y + (point.y - blend.from.y) * k, 0);
+      } else {
+        p.set(point.x, point.y, 0);
       }
-      case 'random': {
-        timer += dt * m;
-        if (timer >= RANDOM_INTERVAL) { timer = 0; target = randomPoint(); }
-        const k = 1 - Math.exp(-RANDOM_RESPONSIVENESS * dt * m); // frame-rate independent easing
-        p.set(p.x + (target.x - p.x) * k, p.y + (target.y - p.y) * k, 0);
-        break;
-      }
-      case 'jump': {
-        timer += dt * m;
-        if (timer >= JUMP_INTERVAL) {
-          timer = 0;
-          const next = randomPoint(0.3); // jump far enough that the eyes really move
-          p.set(next.x, next.y, 0);
-        }
-        break;
+    } else if (cfg.trajectory === 'random') {
+      timer += dt * m;
+      if (timer >= RANDOM_INTERVAL) { timer = 0; target = randomPoint(); }
+      const k = 1 - Math.exp(-RANDOM_RESPONSIVENESS * dt * m); // frame-rate independent easing
+      p.set(p.x + (target.x - p.x) * k, p.y + (target.y - p.y) * k, 0);
+    } else if (cfg.trajectory === 'jump') {
+      timer += dt * m;
+      if (timer >= JUMP_INTERVAL) {
+        timer = 0;
+        const next = randomPoint(0.3); // jump far enough that the eyes really move
+        p.set(next.x, next.y, 0);
       }
     }
     torus.rotation.x += 0.6 * dt;

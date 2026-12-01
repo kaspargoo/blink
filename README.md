@@ -6,10 +6,12 @@ Live at **https://blink.kitsun.xyz**
 
 ## Modes
 
-- **Glide:** a 3D target moves along a path (circle, figure eight, horizontal, vertical, diagonal, rectangle, random) or **jumps** between points; your eyes follow it. Themes and speed are adjustable.
+- **Glide:** a 3D target moves along a path (circle, figure eight, horizontal, vertical, diagonal, rectangle, random) or **jumps** between points; your eyes follow it. Switching paths glides onto the new one. Themes and speed are adjustable.
 - **Blink:** blink along with an animated eye, either paced quick blinks or the slow full-blink exercise (close, pause, squeeze, open).
-- **Palming:** a dark screen with a slow breathing guide while your warm palms rest over closed eyes.
+- **Palming:** warm, clean palms rest over closed eyes for a set time (30 s to 5 min), with a breathing guide and optional breath ticks.
 - **Routine:** a guided session of about 3.5 minutes that chains follow, jump, full blinks, palming and a look into the distance, with a chime at each step.
+
+**Sound cues** let you keep your eyes closed or away from the screen: a low bell means close your eyes or look away, a bright two-note chime means open your eyes or look back, a soft tick marks a step in between.
 
 **Look-away breaks** run alongside every mode: every 20 minutes (adjustable) a full-screen countdown asks you to look at something far away, and every hour a longer walk break. Optional sound and desktop notifications cover the time when Blink is in a background tab.
 

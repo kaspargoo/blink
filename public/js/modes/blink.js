@@ -1,16 +1,17 @@
 // Blink coach: blink along with an animated eye.
 // "paced" gives a quick full blink every few seconds; "full" walks through the full-blink exercise.
 import { selectRow, rangeRow } from '../ui.js';
+import { chime } from '../audio.js';
 
 const STYLES = [['paced', 'Paced blinks'], ['full', 'Full-blink exercise']];
 
 // Full-blink exercise: close gently, pause, squeeze softly, open, rest.
 // openness: 1 = open, 0 = closed. squeeze adds a slight narrowing of the whole eye.
 const FULL_PHASES = [
-  { label: 'Close gently',   sec: 1.0, from: 1, to: 0 },
+  { label: 'Close gently',   sec: 1.0, from: 1, to: 0, cue: 'close' },
   { label: 'Pause',          sec: 2.0, from: 0, to: 0 },
-  { label: 'Squeeze softly', sec: 1.5, from: 0, to: 0, squeeze: true },
-  { label: 'Open',           sec: 0.8, from: 0, to: 1 },
+  { label: 'Squeeze softly', sec: 1.5, from: 0, to: 0, squeeze: true, cue: 'tick' },
+  { label: 'Open',           sec: 0.8, from: 0, to: 1, cue: 'open' },
   { label: 'Rest',           sec: 3.0, from: 1, to: 1 },
 ];
 
@@ -66,15 +67,19 @@ export function mount({ stage, controls, settings, save, options = {} }) {
 
   let elapsed = 0;
   let blinks = 0;
+  let phaseIndex = -1;
 
   function reset() {
     elapsed = 0;
     blinks = 0;
+    phaseIndex = -1;
     if (cfg.style === 'paced') {
       label.textContent = 'Blink with the eye';
       sub.textContent = 'Close your eyes fully each time.';
     } else {
-      sub.textContent = 'Slow and gentle. Repeat a few times.';
+      sub.textContent = settings.sound
+        ? 'Do it with your eyes closed and follow the sounds: low bell to close, soft tick to squeeze, bright chime to open.'
+        : 'Turn on sound cues in the settings to know when to open your eyes.';
     }
   }
   reset();
@@ -101,8 +106,12 @@ export function mount({ stage, controls, settings, save, options = {} }) {
   const fullCycle = FULL_PHASES.reduce((sum, p) => sum + p.sec, 0);
   function updateFull() {
     let t = elapsed % fullCycle;
-    for (const phase of FULL_PHASES) {
+    for (const [i, phase] of FULL_PHASES.entries()) {
       if (t < phase.sec) {
+        if (i !== phaseIndex) {
+          phaseIndex = i;
+          if (phase.cue && settings.sound) chime(phase.cue);
+        }
         const k = ease(t / phase.sec);
         label.textContent = phase.label;
         const squeeze = phase.squeeze ? Math.sin(Math.PI * (t / phase.sec)) : 0;

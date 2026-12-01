@@ -6,7 +6,7 @@
   <title>Blink</title>
   <meta name="description" content="Blink: short, gentle eye breaks for screen workers. Follow a moving target, blink along, rest your eyes and get reminded to look away.">
   <meta name="theme-color" content="#000000">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁</text></svg>">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="modulepreload" href="js/main.js">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -21,6 +21,7 @@
     <div id="controlsContent">
       <section id="modeControls"></section>
       <section id="breakControls"></section>
+      <section id="soundControls"></section>
       <div class="hint">Space or tap: pause · F: fullscreen · H: hide panel · 1–4: modes</div>
       <div class="hint">A comfort tool, not medical advice. See an optometrist for persistent eye strain.</div>
     </div>
@@ -36,6 +37,7 @@
     <div class="break-title" id="breakTitle"></div>
     <div class="break-body"></div>
     <div class="break-clock" aria-live="off"></div>
+    <div class="break-cue"></div>
     <button type="button" class="break-skip">Skip (Esc)</button>
   </div>
 

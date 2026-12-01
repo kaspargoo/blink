@@ -1,7 +1,8 @@
 // Look-away breaks: a wall-clock schedule that runs alongside every mode.
-// Browsers throttle timers in background tabs, so every check compares timestamps instead of counting ticks.
+// Browsers throttle timers in background tabs, so every check compares timestamps instead of counting ticks,
+// and the "look back" cue is scheduled on the audio clock the moment a break starts.
 import { heading, rangeRow, checkboxRow, button, formatClock } from './ui.js';
-import { chime } from './audio.js';
+import { chime, isAudioReady } from './audio.js';
 
 const AWAY_RESET_MS = 10 * 60 * 1000; // overdue by this much: the user was away (or the laptop slept), restart the schedule
 
@@ -19,45 +20,33 @@ export function createBreaks({ settings, save, onBreakChange }) {
   const overlay = document.getElementById('breakOverlay');
   const titleEl = overlay.querySelector('.break-title');
   const bodyEl = overlay.querySelector('.break-body');
+  const cueEl = overlay.querySelector('.break-cue');
   const clockEl = overlay.querySelector('.break-clock');
   const chip = document.getElementById('breakChip');
 
   let nextAt = Date.now() + cfg.everyMin * 60000;
   let lastLongAt = Date.now();
-  let busy = false;           // the guided routine is running: hold breaks until it finishes
-  let active = null;          // { endAt, resolve }
-  let missedWhileHidden = false;
+  let busy = false;      // the guided routine is running: hold breaks until it finishes
+  let active = null;     // { endAt, cancelBackCue }
+  let pending = false;   // a break fell due while hidden with no way to signal it: start it when the user returns
+
+  const audible = () => settings.sound && isAudioReady();
 
   function reschedule() {
     nextAt = Date.now() + cfg.everyMin * 60000;
   }
 
-  function isLongDue(now) {
-    return cfg.longEnabled && now - lastLongAt >= cfg.longEveryMin * 60000;
-  }
-
-  // Shows the full-screen countdown. Resolves when it ends or is skipped.
-  function showLookAway(seconds, text = SHORT_TEXT) {
-    if (active) return Promise.resolve();
-    titleEl.textContent = text.title;
-    bodyEl.textContent = text.body;
+  function showOverlay() {
+    if (!active || overlay.classList.contains('visible')) return;
     overlay.classList.add('visible');
     onBreakChange?.(true);
-    if (cfg.sound) chime('start');
-    return new Promise((resolve) => {
-      active = { endAt: Date.now() + seconds * 1000, resolve };
-      renderClock();
-    });
+    renderClock();
   }
 
-  function finishBreak(completed) {
-    if (!active) return;
-    const { resolve } = active;
-    active = null;
+  function hideOverlay() {
+    if (!overlay.classList.contains('visible')) return;
     overlay.classList.remove('visible');
     onBreakChange?.(false);
-    if (completed && cfg.sound) chime('end');
-    resolve(completed);
   }
 
   function renderClock() {
@@ -66,35 +55,54 @@ export function createBreaks({ settings, save, onBreakChange }) {
 
   function notify(text, seconds) {
     if (!cfg.notify || !('Notification' in window) || Notification.permission !== 'granted') return false;
-    const n = new Notification(`Blink: ${text.title.toLowerCase()}`, {
-      body: `${text.body} (${formatClock(seconds)})`,
+    const cue = audible() ? ' A chime tells you when to look back.' : '';
+    const n = new Notification(`Blink: ${text.title.toLowerCase()} for ${formatClock(seconds)}`, {
+      body: text.body + cue,
       tag: 'blink-break',
-      silent: true, // our own chime plays instead
+      silent: true, // our own cue plays instead
     });
     n.onclick = () => {
       window.focus();
       n.close();
-      startBreak(true);
+      showOverlay();
     };
     return true;
   }
 
-  function startBreak(force = false) {
+  function startBreak() {
+    if (active) return;
     const now = Date.now();
-    const long = isLongDue(now);
+    const long = cfg.longEnabled && now - lastLongAt >= cfg.longEveryMin * 60000;
     const text = long ? LONG_TEXT : SHORT_TEXT;
     const seconds = long ? cfg.longMin * 60 : cfg.breakSec;
     if (long) lastLongAt = now;
     reschedule();
 
-    if (document.hidden && !force) {
-      // The user is in another app: a notification is the reminder. Without one, show the break when they return.
-      const notified = notify(text, seconds);
-      if (cfg.sound) chime('start');
-      missedWhileHidden = !notified;
+    const hidden = document.hidden;
+    const notified = hidden && notify(text, seconds);
+    if (hidden && !notified && !audible()) {
+      pending = true; // nothing can reach the user now
       return;
     }
-    showLookAway(seconds, text);
+
+    titleEl.textContent = text.title;
+    bodyEl.textContent = text.body;
+    cueEl.textContent = audible()
+      ? 'Low bell: look away. Bright chime: look back.'
+      : 'Turn on sound cues to hear when the break ends.';
+    active = {
+      endAt: now + seconds * 1000,
+      cancelBackCue: settings.sound ? chime('open', seconds) : () => {},
+    };
+    if (settings.sound) chime('close');
+    if (!hidden) showOverlay();
+  }
+
+  function finishBreak(completed) {
+    if (!active) return;
+    if (!completed) active.cancelBackCue();
+    active = null;
+    hideOverlay();
   }
 
   function tick() {
@@ -118,36 +126,26 @@ export function createBreaks({ settings, save, onBreakChange }) {
 
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && missedWhileHidden) {
-      missedWhileHidden = false;
-      startBreak(true);
+    if (document.hidden) return;
+    if (pending) {
+      pending = false;
+      startBreak();
+    } else {
+      showOverlay(); // a break started while hidden and is still running: show its countdown
     }
     tick();
   });
   overlay.querySelector('.break-skip').addEventListener('click', () => finishBreak(false));
+  const takeBreakNow = () => { if (!active && !busy) startBreak(); };
   chip.addEventListener('click', (e) => {
     if (e.detail > 0) chip.blur();
-    if (!active && !busy) startBreak(true);
+    takeBreakNow();
   });
 
   function renderControls(container) {
-    const rows = [];
-    const sync = () => {
-      for (const r of rows) r.hidden = !cfg.enabled;
-      longRows.forEach((r) => { r.hidden = !cfg.enabled || !cfg.longEnabled; });
-    };
     const notifyNote = document.createElement('div');
     notifyNote.className = 'hint';
 
-    rows.push(
-      rangeRow('Every', { min: 5, max: 60, value: cfg.everyMin, format: (v) => `${v} min` }, (v) => {
-        cfg.everyMin = v; reschedule(); save(); tick();
-      }),
-      rangeRow('Look away', { min: 20, max: 120, step: 10, value: cfg.breakSec, format: (v) => `${v} s` }, (v) => {
-        cfg.breakSec = v; save();
-      }),
-      checkboxRow('Walk break', cfg.longEnabled, (v) => { cfg.longEnabled = v; save(); sync(); }),
-    );
     const longRows = [
       rangeRow('Walk every', { min: 30, max: 120, step: 10, value: cfg.longEveryMin, format: (v) => `${v} min` }, (v) => {
         cfg.longEveryMin = v; save();
@@ -156,8 +154,15 @@ export function createBreaks({ settings, save, onBreakChange }) {
         cfg.longMin = v; save();
       }),
     ];
-    rows.push(...longRows,
-      checkboxRow('Sound', cfg.sound, (v) => { cfg.sound = v; save(); }),
+    const rows = [
+      rangeRow('Every', { min: 5, max: 60, value: cfg.everyMin, format: (v) => `${v} min` }, (v) => {
+        cfg.everyMin = v; reschedule(); save(); tick();
+      }),
+      rangeRow('Look away', { min: 20, max: 120, step: 10, value: cfg.breakSec, format: (v) => `${v} s` }, (v) => {
+        cfg.breakSec = v; save();
+      }),
+      checkboxRow('Walk break', cfg.longEnabled, (v) => { cfg.longEnabled = v; save(); sync(); }),
+      ...longRows,
       checkboxRow('Notifications', cfg.notify, async (v, input) => {
         notifyNote.textContent = '';
         if (v) {
@@ -177,8 +182,12 @@ export function createBreaks({ settings, save, onBreakChange }) {
         save();
       }),
       notifyNote,
-      button('Take a break now', () => { if (!active && !busy) startBreak(true); }),
-    );
+      button('Take a break now', takeBreakNow),
+    ];
+    function sync() {
+      for (const r of rows) r.hidden = !cfg.enabled;
+      for (const r of longRows) r.hidden = !cfg.enabled || !cfg.longEnabled;
+    }
 
     container.append(
       heading('Look-away breaks'),
@@ -192,7 +201,6 @@ export function createBreaks({ settings, save, onBreakChange }) {
 
   return {
     renderControls,
-    showLookAway,
     isActive: () => Boolean(active),
     setBusy(value) {
       busy = value;

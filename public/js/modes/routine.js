@@ -3,12 +3,13 @@ import { formatClock } from '../ui.js';
 import { chime } from '../audio.js';
 
 const STEPS = [
-  { mode: 'glide',   label: 'Follow the circle',      sec: 40, options: { trajectory: 'circle', speed: 12 } },
-  { mode: 'glide',   label: 'Follow the figure eight', sec: 30, options: { trajectory: 'eight', speed: 12 } },
-  { mode: 'glide',   label: 'Jump between points',    sec: 30, options: { trajectory: 'jump', speed: 10 } },
-  { mode: 'blink',   label: 'Full blinks',            sec: 40, options: { style: 'full' } },
-  { mode: 'palming', label: 'Palming',                sec: 40 },
-  { mode: 'far',     label: 'Look far away',          sec: 30 },
+  // cue: what the sound at the start of the step asks for (see audio.js)
+  { mode: 'glide',   label: 'Follow the circle',       sec: 40, cue: 'tick',  options: { trajectory: 'circle', speed: 12 } },
+  { mode: 'glide',   label: 'Follow the figure eight', sec: 30, cue: 'tick',  options: { trajectory: 'eight', speed: 12 } },
+  { mode: 'glide',   label: 'Jump between points',     sec: 30, cue: 'tick',  options: { trajectory: 'jump', speed: 10 } },
+  { mode: 'blink',   label: 'Full blinks',             sec: 40, cue: 'tick',  options: { style: 'full' } },
+  { mode: 'palming', label: 'Palming',                 sec: 40, cue: 'close', options: { routine: true } },
+  { mode: 'far',     label: 'Look far away',           sec: 30, cue: 'open' },
 ];
 const TOTAL = STEPS.reduce((sum, s) => sum + s.sec, 0);
 
@@ -31,7 +32,7 @@ export function mount({ stage, settings, save, loadMode, breaks }) {
     <div class="routine-start">
       <div class="mode-label">Guided routine</div>
       <div class="mode-sub">${STEPS.length} steps, about ${Math.round(TOTAL / 60)} minutes: follow, jump, blink, palming and a look into the distance.
-        A chime marks each new step, so you can keep your eyes closed during palming.</div>
+        A sound marks each step: a low bell before palming, a bright chime when it is time to open your eyes.</div>
       <button type="button" class="primary-button routine-go">Start</button>
     </div>
     <div class="routine-bar" hidden>
@@ -68,7 +69,7 @@ export function mount({ stage, settings, save, loadMode, breaks }) {
 
     const step = STEPS[i];
     stepEl.textContent = `${i + 1}/${STEPS.length} · ${step.label}`;
-    if (i > 0 && settings.breaks.sound) chime('step');
+    if (i > 0 && settings.sound) chime(step.cue);
 
     const instance = step.mode === 'far'
       ? mountFar({ stage: stepStage })
@@ -85,7 +86,7 @@ export function mount({ stage, settings, save, loadMode, breaks }) {
     breaks.setBusy(false);
     bar.hidden = true;
     progress.hidden = true;
-    if (settings.breaks.sound) chime('end');
+    if (settings.sound) chime('done');
     startScreen.querySelector('.mode-label').textContent = 'Well done';
     startScreen.querySelector('.mode-sub').textContent = 'Routine complete. The break timer has restarted.';
     startScreen.querySelector('.routine-go').textContent = 'Again';
