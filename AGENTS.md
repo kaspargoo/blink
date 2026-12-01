@@ -1,11 +1,12 @@
 # Blink
 
-Eye-break web app: static files in `public/`, no build step, served by Cloudflare Workers Static Assets (`wrangler.jsonc`) at https://blink.kitsun.xyz. The README's "Planned modes" list is the roadmap.
+Eye-break web app: static files in `public/`, no build step, served by Cloudflare Workers Static Assets (`wrangler.jsonc`) at https://blink.kitsun.xyz. The README's "Planned" list is the roadmap.
 
 ## Conventions
 
 - Plain HTML, CSS and ES modules; libraries come from a CDN with an exact pinned version (Three.js `0.160.0` today). Keep it buildless.
-- When adding a mode, split `public/index.html` into one ES module per mode plus shared settings/timer modules.
+- Modes live in `public/js/modes/`, one module each, registered in `MODES` in `public/js/main.js`. A mode exports `mount({ stage, controls, settings, save, options })` returning `{ setPaused, destroy }`; `controls` is `null` and `options` overrides settings when the guided routine runs it. `destroy` releases everything it created (animation frame, listeners, WebGL context).
+- Look-away breaks (`public/js/breaks.js`) run alongside every mode; the routine holds them with `breaks.setBusy`.
 - Drive every animation from elapsed time (`dt` in seconds), so speed is the same at 60 Hz and 144 Hz.
 - Wrap every `localStorage` access in `try/catch`; the app must work when storage is blocked.
 - Run timers from wall-clock timestamps, since browsers throttle `setInterval` in background tabs.

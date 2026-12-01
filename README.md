@@ -4,20 +4,22 @@ Short, gentle eye breaks for people who spend the day in front of a screen.
 
 Live at **https://blink.kitsun.xyz**
 
-## What it does today
+## Modes
 
-- **Follow:** a 3D target glides along a path (circle, figure eight, horizontal, vertical, diagonal, rectangle or random) and your eyes follow it.
-- Themes, adjustable speed, settings remembered in your browser.
-- Keyboard: `Space` pause, `F` fullscreen, `H` hide the settings panel. Tap or click the scene to pause on touch devices.
-- Respects the OS "reduce motion" setting by starting paused.
+- **Glide:** a 3D target moves along a path (circle, figure eight, horizontal, vertical, diagonal, rectangle, random) or **jumps** between points; your eyes follow it. Themes and speed are adjustable.
+- **Blink:** blink along with an animated eye, either paced quick blinks or the slow full-blink exercise (close, pause, squeeze, open).
+- **Palming:** a dark screen with a slow breathing guide while your warm palms rest over closed eyes.
+- **Routine:** a guided session of about 3.5 minutes that chains follow, jump, full blinks, palming and a look into the distance, with a chime at each step.
 
-## Planned modes
+**Look-away breaks** run alongside every mode: every 20 minutes (adjustable) a full-screen countdown asks you to look at something far away, and every hour a longer walk break. Optional sound and desktop notifications cover the time when Blink is in a background tab.
 
-1. **Look-away timer:** reminders to look into the distance, with short breaks (20–60 s) and longer walk breaks.
-2. **Blink coach:** paced blink cues and a full-blink exercise; later optional on-device webcam blink counting.
-3. **Jump mode:** the target jumps between points instead of gliding.
-4. **Focus patterns:** a low-contrast striped-patch (Gabor) game and a near/far chart.
-5. **Palming / dark rest** and a **guided routine** that chains the modes.
+Keyboard: `Space` pause, `F` fullscreen, `H` hide the settings panel, `1`–`4` switch modes, `Esc` skip a break. Tap or click the scene to pause on touch devices. Moving modes start paused when the OS "reduce motion" setting is on. Settings are remembered in your browser; nothing leaves your device.
+
+## Planned
+
+1. **Focus patterns:** a low-contrast striped-patch (Gabor) game and a near/far chart.
+2. **Webcam blink counting**, optional and processed on the device.
+3. Installable app (PWA) so breaks work without an open tab.
 
 ## Not medical advice
 
@@ -25,7 +27,7 @@ Blink is a comfort tool, not a treatment. Evidence that eye exercises improve vi
 
 ## Develop
 
-No build step. Open `public/index.html` in a browser, or run a local server:
+No build step. The app uses ES modules, so serve it rather than opening the file directly:
 
 ```sh
 npx wrangler dev
